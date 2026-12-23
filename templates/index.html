@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lost and Found | Lingaraj Appa Engineering College</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f3f7fd;
+            color: #26344a;
+        }
+
+        header {
+            background: #102544;
+            color: white;
+            padding: 22px 7%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .logo {
+            font-size: 21px;
+            font-weight: bold;
+        }
+
+        .logo span {
+            color: #65b5ff;
+        }
+
+        .header-text {
+            font-size: 13px;
+            color: #d5e3f5;
+        }
+
+        .hero {
+            min-height: 65vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 55px 20px;
+            text-align: center;
+        }
+
+        .hero-content {
+            max-width: 800px;
+        }
+
+        .tag {
+            display: inline-block;
+            background: #dcecff;
+            color: #1759a5;
+            padding: 9px 18px;
+            border-radius: 25px;
+            font-size: 13px;
+            margin-bottom: 25px;
+            font-weight: bold;
+        }
+
+        h1 {
+            font-size: 42px;
+            color: #102d55;
+            line-height: 1.25;
+            margin-bottom: 20px;
+        }
+
+        .hero p {
+            color: #64748b;
+            font-size: 17px;
+            line-height: 1.7;
+            margin-bottom: 30px;
+        }
+
+        .login-area {
+            display: flex;
+            justify-content: center;
+            gap: 18px;
+            flex-wrap: wrap;
+        }
+
+        .button {
+            display: inline-block;
+            min-width: 190px;
+            padding: 15px 25px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+
+        .student-button {
+            background: #1768c5;
+            color: white;
+        }
+
+        .student-button:hover {
+            background: #0d4c96;
+        }
+
+        .admin-button {
+            background: #102544;
+            color: white;
+        }
+
+        .admin-button:hover {
+            background: #203e67;
+        }
+
+        .features {
+            max-width: 1000px;
+            margin: 0 auto 55px;
+            padding: 0 20px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+        }
+
+        .feature-card {
+            background: white;
+            padding: 25px 18px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 3px 15px rgba(20, 50, 90, 0.07);
+        }
+
+        .feature-card h3 {
+            color: #174a8b;
+            margin-bottom: 10px;
+        }
+
+        .feature-card p {
+            color: #718096;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        footer {
+            background: #102544;
+            color: white;
+            text-align: center;
+            padding: 22px 15px;
+            font-size: 13px;
+            line-height: 1.8;
+        }
+
+        @media (max-width: 650px) {
+            h1 {
+                font-size: 30px;
+            }
+
+            .features {
+                grid-template-columns: 1fr;
+            }
+
+            header {
+                justify-content: center;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <div class="logo">Lost <span>&</span> Found</div>
+        <div class="header-text">
+            Lingaraj Appa Engineering College, Bidar
+        </div>
+    </header>
+
+    <section class="hero">
+        <div class="hero-content">
+
+            <div class="tag">COLLEGE CAMPUS PORTAL</div>
+
+            <h1>WEB BASED LOST AND FOUND APPLICATION</h1>
+
+            <p>
+                Welcome to our college Lost and Found Portal.
+                Report missing belongings, share found items
+                and help them reach their rightful owners.
+            </p>
+
+            <div class="login-area">
+                <a class="button student-button" href="/student_login">
+                    Student Login
+                </a>
+
+                <a class="button admin-button" href="/login">
+                    Admin Login
+                </a>
+            </div>
+
+        </div>
+    </section>
+
+    <section class="features">
+
+        <div class="feature-card">
+            <h3>Report Lost Items</h3>
+            <p>Inform others about belongings you have lost on campus.</p>
+        </div>
+
+        <div class="feature-card">
+            <h3>Report Found Items</h3>
+            <p>Share details of items found within the college.</p>
+        </div>
+
+        <div class="feature-card">
+            <h3>Search Items</h3>
+            <p>Find information about lost and found belongings.</p>
+        </div>
+
+    </section>
+
+    <footer>
+        <p>Developed by: Bhagyalaxmi, Laxmi and Soni</p>
+        <p>Guided by: Shruti Modi</p>
+        <p>© Lost and Found Application</p>
+    </footer>
+
+</body>
+</html>
