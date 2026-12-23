@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Report Found Item</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f0f5ff;
+    padding: 25px 15px;
+    margin: 0;
+}
+
+.container {
+    max-width: 650px;
+    margin: auto;
+    background: white;
+    padding: 30px;
+    border-radius: 15px;
+    box-shadow: 0 5px 20px rgba(0,0,0,.08);
+}
+
+h1 { text-align: center; color: #173b75; }
+.subtitle { text-align: center; color: #666; margin-bottom: 25px; }
+
+label {
+    display: block;
+    margin: 15px 0 7px;
+    color: #263957;
+    font-weight: bold;
+}
+
+input, textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ccd6e5;
+    border-radius: 7px;
+    font-size: 15px;
+}
+
+textarea { min-height: 90px; resize: vertical; }
+
+button {
+    padding: 13px;
+    border: none;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 15px;
+}
+
+.camera-btn {
+    background: #1768c5;
+    color: white;
+    width: 100%;
+}
+
+.submit-btn {
+    width: 100%;
+    margin-top: 22px;
+    background: #1d4f91;
+    color: white;
+    font-weight: bold;
+}
+
+.back {
+    display: block;
+    text-align: center;
+    margin-top: 18px;
+    color: #1d4f91;
+    text-decoration: none;
+}
+
+#preview {
+    display: none;
+    width: 100%;
+    max-width: 300px;
+    margin-top: 15px;
+    border-radius: 8px;
+}
+
+#cameraBox {
+    display: none;
+    margin-top: 15px;
+    text-align: center;
+}
+
+#cameraVideo {
+    width: 100%;
+    max-width: 400px;
+    background: #111;
+    border-radius: 10px;
+}
+
+.camera-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 10px;
+    flex-wrap: wrap;
+}
+
+.camera-actions button { background: #1768c5; color: white; }
+#closeCamera { background: #64748b; }
+#cameraMessage { color: #b42318; font-size: 14px; }
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>Report Found Item</h1>
+<p class="subtitle">Provide details of the item you have found.</p>
+
+<form action="/submit_found" method="POST" enctype="multipart/form-data">
+
+<label>Item Name</label>
+<input type="text" name="item_name" placeholder="Enter item name" required>
+
+<label>Description</label>
+<textarea name="description" placeholder="Describe the found item" required></textarea>
+
+<label>Found Location</label>
+<input type="text" name="location" placeholder="Library, Classroom, Canteen" required>
+
+<label>Date Found</label>
+<input type="date" name="date" required>
+
+<label>Contact Number</label>
+<input type="tel" name="contact" placeholder="Enter your mobile number" required>
+
+<label>Take Photo or Choose from Gallery</label>
+
+<button type="button" class="camera-btn" onclick="openCamera()">
+📸 Open Camera
+</button>
+
+<div id="cameraBox">
+    <video id="cameraVideo" autoplay playsinline></video>
+    <div class="camera-actions">
+        <button type="button" onclick="takePhoto()">Capture Photo</button>
+        <button type="button" id="closeCamera" onclick="closeCamera()">Close Camera</button>
+    </div>
+</div>
+
+<p style="text-align:center;margin:12px;">OR</p>
+
+<input type="file" id="itemImage" name="item_image" accept="image/*">
+
+<img id="preview" alt="Selected item photo">
+
+<p id="cameraMessage"></p>
+
+<button type="submit" class="submit-btn">Submit Found Item</button>
+
+</form>
+
+<a href="/student_dashboard" class="back">← Back to Dashboard</a>
+
+</div>
+
+<script>
+let stream = null;
+
+async function openCamera() {
+    const message = document.getElementById("cameraMessage");
+
+    try {
+        stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "environment" },
+            audio: false
+        });
+
+        document.getElementById("cameraVideo").srcObject = stream;
+        document.getElementById("cameraBox").style.display = "block";
+        message.textContent = "";
+
+    } catch (error) {
+        message.textContent = "Camera could not open. Allow camera permission in your browser settings.";
+    }
+}
+
+function takePhoto() {
+    const video = document.getElementById("cameraVideo");
+
+    if (!video.videoWidth) return;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    canvas.getContext("2d").drawImage(video, 0, 0);
+
+    canvas.toBlob(function(blob) {
+        const photo = new File([blob], "found_item.jpg", {
+            type: "image/jpeg"
+        });
+
+        const data = new DataTransfer();
+        data.items.add(photo);
+
+        document.getElementById("itemImage").files = data.files;
+
+        const preview = document.getElementById("preview");
+        preview.src = URL.createObjectURL(blob);
+        preview.style.display = "block";
+
+        closeCamera();
+    }, "image/jpeg");
+}
+
+function closeCamera() {
+    if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
+    }
+
+    document.getElementById("cameraBox").style.display = "none";
+}
+
+document.getElementById("itemImage").addEventListener("change", function() {
+    if (this.files.length) {
+        const preview = document.getElementById("preview");
+        preview.src = URL.createObjectURL(this.files[0]);
+        preview.style.display = "block";
+    }
+});
+</script>
+
+</body>
+</html>

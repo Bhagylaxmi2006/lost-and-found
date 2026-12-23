@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Submission Successful | Lost & Found</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(135deg, #eaf2ff, #f5f8fc);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            color: #26344a;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 550px;
+            background: white;
+            padding: 35px;
+            border-radius: 16px;
+            text-align: center;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.07);
+            border: 1px solid #e5ebf4;
+        }
+
+        .success-icon {
+            width: 75px;
+            height: 75px;
+            background: #e5f7ed;
+            color: #16834a;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 38px;
+            margin: 0 auto 20px;
+        }
+
+        h1 {
+            color: #174a8b;
+            font-size: 25px;
+            margin-bottom: 12px;
+        }
+
+        .message {
+            color: #718096;
+            font-size: 14px;
+            margin-bottom: 25px;
+            line-height: 1.6;
+        }
+
+        .details {
+            text-align: left;
+            background: #f5f8fc;
+            padding: 18px;
+            border-radius: 10px;
+            border: 1px solid #e5ebf4;
+        }
+
+        .details p {
+            padding: 9px 0;
+            border-bottom: 1px solid #e5ebf4;
+            font-size: 14px;
+            line-height: 1.5;
+            overflow-wrap: anywhere;
+        }
+
+        .details p:last-child {
+            border-bottom: none;
+        }
+
+        .details b {
+            color: #174a8b;
+        }
+
+        h3 {
+            color: #174a8b;
+            font-size: 16px;
+            margin: 22px 0 12px;
+        }
+
+        img {
+            max-width: 100%;
+            max-height: 230px;
+            object-fit: contain;
+            border-radius: 10px;
+            border: 1px solid #e5ebf4;
+            background: #f5f8fc;
+        }
+
+        .home-btn {
+            display: inline-block;
+            background: #174a8b;
+            color: white;
+            padding: 12px 25px;
+            margin-top: 25px;
+            text-decoration: none;
+            border-radius: 7px;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .home-btn:hover {
+            background: #0d3568;
+        }
+
+        .footer {
+            color: #8995a5;
+            font-size: 12px;
+            margin-top: 25px;
+        }
+
+        @media (max-width: 500px) {
+            .container {
+                padding: 25px 18px;
+            }
+
+            h1 {
+                font-size: 21px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <div class="success-icon">✓</div>
+
+        <h1>{{ item_type }} Item Submitted Successfully!</h1>
+
+        <p class="message">
+            Thank you for using our Lost and Found Application.
+            Your item report has been submitted successfully.
+        </p>
+
+        <div class="details">
+
+            <p><b>Item Name:</b> {{ item_name }}</p>
+
+            <p><b>Description:</b> {{ description }}</p>
+
+            <p><b>Location:</b> {{ location }}</p>
+
+            <p><b>Date:</b> {{ date }}</p>
+
+            <p><b>Contact:</b> {{ contact }}</p>
+
+        </div>
+
+        {% if image_url %}
+            <h3>Uploaded Item Picture</h3>
+            <img src="{{ image_url }}" alt="Uploaded item picture">
+        {% endif %}
+
+        <a href="/" class="home-btn">← Go to Home</a>
+
+        <div class="footer">
+            © 2026 Lost and Found Application
+        </div>
+
+    </div>
+
+</body>
+</html>

@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Search Items | Lost and Found</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f1f6fd;
+            color: #26344a;
+            padding: 30px 15px;
+        }
+
+        .container {
+            max-width: 850px;
+            margin: 20px auto;
+            background: white;
+            padding: 35px;
+            border-radius: 15px;
+            box-shadow: 0 5px 25px rgba(20,50,90,0.10);
+        }
+
+        .logo {
+            text-align: center;
+            font-size: 22px;
+            font-weight: bold;
+            color: #102544;
+            margin-bottom: 25px;
+        }
+
+        .logo span {
+            color: #1768c5;
+        }
+
+        h1 {
+            text-align: center;
+            color: #102544;
+            margin-bottom: 12px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #718096;
+            margin-bottom: 25px;
+            line-height: 1.5;
+        }
+
+        input {
+            width: 100%;
+            padding: 14px;
+            border: 1px solid #d5dfeb;
+            border-radius: 7px;
+            font-size: 15px;
+            outline: none;
+        }
+
+        input:focus {
+            border-color: #1768c5;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            margin-top: 15px;
+            background: #1768c5;
+            color: white;
+            border: none;
+            border-radius: 7px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #0d4c96;
+        }
+
+        .results-heading {
+            color: #102544;
+            margin-top: 30px;
+            margin-bottom: 15px;
+        }
+
+        .item {
+            border: 1px solid #dce6f2;
+            background: #fbfdff;
+            padding: 20px;
+            margin-top: 18px;
+            border-radius: 10px;
+        }
+
+        .item h3 {
+            color: #1768c5;
+            margin-bottom: 15px;
+        }
+
+        .item p {
+            margin: 10px 0;
+            color: #526176;
+            line-height: 1.5;
+            overflow-wrap: anywhere;
+        }
+
+        .item img {
+            max-width: 100%;
+            width: 220px;
+            max-height: 200px;
+            object-fit: cover;
+            display: block;
+            margin-top: 15px;
+            border-radius: 8px;
+        }
+
+        .no-results {
+            background: #f1f6fd;
+            padding: 20px;
+            text-align: center;
+            border-radius: 8px;
+            color: #64748b;
+        }
+
+        .home {
+            display: block;
+            text-align: center;
+            margin-top: 25px;
+            color: #1768c5;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        @media (max-width: 500px) {
+            .container {
+                padding: 25px 18px;
+            }
+
+            h1 {
+                font-size: 23px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="logo">LOST <span>&</span> FOUND</div>
+
+    <h1>Search Items</h1>
+
+    <p class="subtitle">
+        Find lost or found belongings within your college campus.
+    </p>
+
+    <form action="/search" method="GET">
+
+        <input
+            type="text"
+            name="q"
+            placeholder="Enter item name..."
+            value="{{ request.args.get('q', '') }}"
+            required
+        >
+
+        <button type="submit">Search Item</button>
+
+    </form>
+
+    {% if searched %}
+
+        <h2 class="results-heading">Search Results</h2>
+
+        {% if items %}
+
+            {% for item in items %}
+
+                <div class="item">
+
+                    <h3>{{ item[1] }} ({{ item[0] }})</h3>
+
+                    <p><b>Description:</b> {{ item[2] }}</p>
+
+                    <p><b>Location:</b> {{ item[3] }}</p>
+
+                    <p><b>Date:</b> {{ item[4] }}</p>
+
+                    <p><b>Contact:</b> {{ item[5] }}</p>
+
+                    {% if item[6] %}
+                        <img src="{{ item[6] }}" alt="Item picture">
+                    {% endif %}
+
+                </div>
+
+            {% endfor %}
+
+        {% else %}
+
+            <div class="no-results">
+                No matching items found. Try another item name.
+            </div>
+
+        {% endif %}
+
+    {% endif %}
+
+    <a class="home" href="/student_dashboard">
+        ← Back to Dashboard
+    </a>
+
+</div>
+
+</body>
+</html>

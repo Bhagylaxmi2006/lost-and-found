@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Report Lost Item</title>
+
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f1f6fd;
+            margin: 0;
+            padding: 25px 15px;
+            color: #26344a;
+        }
+
+        .container {
+            max-width: 650px;
+            margin: 20px auto;
+            background: white;
+            padding: 30px;
+            border-radius: 14px;
+            box-shadow: 0 5px 25px rgba(20,50,90,.10);
+        }
+
+        h1 {
+            text-align: center;
+            color: #102544;
+        }
+
+        label {
+            display: block;
+            margin: 17px 0 8px;
+            font-weight: bold;
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 13px;
+            border: 1px solid #ccd8e6;
+            border-radius: 7px;
+            font-size: 15px;
+        }
+
+        textarea {
+            min-height: 90px;
+            resize: vertical;
+        }
+
+        button {
+            padding: 12px 18px;
+            border: none;
+            border-radius: 7px;
+            background: #1768c5;
+            color: white;
+            cursor: pointer;
+            margin-top: 12px;
+            font-size: 15px;
+        }
+
+        button:hover { background: #0d4c96; }
+
+        .submit {
+            width: 100%;
+            padding: 15px;
+            font-weight: bold;
+            font-size: 16px;
+            margin-top: 25px;
+        }
+
+        video, canvas, #preview {
+            width: 100%;
+            max-height: 300px;
+            object-fit: contain;
+            margin-top: 15px;
+            border-radius: 8px;
+            background: #eef3f9;
+        }
+
+        #cameraArea { display: none; }
+
+        .back {
+            display: block;
+            text-align: center;
+            margin-top: 20px;
+            color: #1768c5;
+            text-decoration: none;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Report Lost Item</h1>
+
+    <form action="/submit_lost" method="POST" enctype="multipart/form-data">
+
+        <label>Item Name</label>
+        <input type="text" name="item_name"
+               placeholder="Enter item name" required>
+
+        <label>Description</label>
+        <textarea name="description"
+                  placeholder="Describe your lost item" required></textarea>
+
+        <label>Last Seen Location</label>
+        <input type="text" name="location"
+               placeholder="Library, Classroom, Canteen" required>
+
+        <label>Date Lost</label>
+        <input type="date" name="date" required>
+
+        <label>Contact Number</label>
+        <input type="tel" name="contact"
+               placeholder="Enter mobile number" required>
+
+        <label>Take Photo or Choose from Gallery</label>
+
+        <button type="button" onclick="openCamera()">
+            Open Camera
+        </button>
+
+        <div id="cameraArea">
+            <video id="video" autoplay playsinline></video>
+
+            <button type="button" onclick="capturePhoto()">
+                Capture Photo
+            </button>
+
+            <button type="button" onclick="closeCamera()">
+                Close Camera
+            </button>
+
+            <canvas id="canvas" hidden></canvas>
+        </div>
+
+        <label>Or Choose from Gallery</label>
+        <input type="file" id="item_image" name="item_image"
+               accept="image/*">
+
+        <img id="preview" hidden alt="Selected item photo">
+
+        <button type="submit" class="submit">
+            Submit Lost Item
+        </button>
+
+    </form>
+
+    <a class="back" href="/student_dashboard">
+        ← Back to Dashboard
+    </a>
+
+</div>
+
+<script>
+let cameraStream = null;
+
+async function openCamera() {
+    try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "environment" },
+            audio: false
+        });
+
+        document.getElementById("video").srcObject = cameraStream;
+        document.getElementById("cameraArea").style.display = "block";
+    } catch (error) {
+        alert("Camera access failed. Please allow camera permission.");
+    }
+}
+
+function capturePhoto() {
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    canvas.getContext("2d").drawImage(
+        video, 0, 0, canvas.width, canvas.height
+    );
+
+    canvas.toBlob(function(blob) {
+        const file = new File([blob], "lost_item.jpg", {
+            type: "image/jpeg"
+        });
+
+        const transfer = new DataTransfer();
+        transfer.items.add(file);
+
+        document.getElementById("item_image").files = transfer.files;
+
+        const preview = document.getElementById("preview");
+        preview.src = URL.createObjectURL(blob);
+        preview.hidden = false;
+
+        closeCamera();
+    }, "image/jpeg");
+}
+
+function closeCamera() {
+    if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+    }
+
+    document.getElementById("cameraArea").style.display = "none";
+}
+
+document.getElementById("item_image").addEventListener("change", function() {
+    if (this.files.length) {
+        const preview = document.getElementById("preview");
+        preview.src = URL.createObjectURL(this.files[0]);
+        preview.hidden = false;
+    }
+});
+</script>
+
+</body>
+</html>
