@@ -1,18 +1,32 @@
 import os
 import sqlite3
 import uuid
+import secrets
+import smtplib
+import hashlib
 
+from datetime import datetime, timedelta
+from email.message import EmailMessage
 from functools import wraps
+
 from flask import (
     Flask, render_template, request,
     redirect, url_for, session, flash
 )
-from werkzeug.utils import secure_filename
-from werkzeug.security import generate_password_hash, check_password_hash
 
+from werkzeug.utils import secure_filename
+from werkzeug.security import (
+    generate_password_hash, check_password_hash
+)
+
+
+# ---------------- APP SETTINGS ----------------
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY","development-only-key")
+
+app.secret_key = os.environ.get(
+    "SECRET_KEY", "development-only-change-this"
+)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATABASE = os.path.join(BASE_DIR, "database", "items.db")
@@ -25,10 +39,12 @@ app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
 
 ADMIN_USERNAME = "admin"
-ADMIN_PASSWORD = "admin123"
+DEFAULT_ADMIN_PASSWORD = "admin123"
 
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
 
+
+# ---------------- DATABASE ----------------
 
 def get_db():
     connection = sqlite3.connect(DATABASE)
@@ -64,14 +80,42 @@ def create_database():
         )
     """)
 
-    # Add ownership column to an older items table if necessary.
     columns = [
         row["name"] for row in
         cur.execute("PRAGMA table_info(items)").fetchall()
     ]
 
     if "student_id" not in columns:
-        cur.execute("ALTER TABLE items ADD COLUMN student_id INTEGER")
+        cur.execute(
+            "ALTER TABLE items ADD COLUMN student_id INTEGER"
+        )
+
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS admin_credentials (
+            id INTEGER PRIMARY KEY,
+            password TEXT NOT NULL
+        )
+    """)
+
+    admin = cur.execute(
+        "SELECT * FROM admin_credentials WHERE id = 1"
+    ).fetchone()
+
+    if not admin:
+        cur.execute("""
+            INSERT INTO admin_credentials (id, password)
+            VALUES (1, ?)
+        """, (generate_password_hash(DEFAULT_ADMIN_PASSWORD),))
+
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS password_otps (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            account_type TEXT NOT NULL,
+            email TEXT NOT NULL,
+            otp_hash TEXT NOT NULL,
+            expires_at TEXT NOT NULL
+        )
+    """)
 
     con.commit()
     con.close()
@@ -79,6 +123,129 @@ def create_database():
 
 create_database()
 
+
+# ---------------- EMAIL OTP ----------------
+
+def send_otp_email(receiver_email, otp):
+    sender_email = os.environ.get("SMTP_EMAIL", "").strip()
+    sender_password = os.environ.get(
+        "SMTP_APP_PASSWORD", ""
+    ).strip()
+
+    if not sender_email or not sender_password:
+        raise ValueError("Gmail settings are not configured.")
+
+    message = EmailMessage()
+    message["Subject"] = "Lost and Found - Password Reset OTP"
+    message["From"] = sender_email
+    message["To"] = receiver_email
+
+    message.set_content(f"""
+Hello,
+
+Your Lost and Found password reset OTP is:
+
+{otp}
+
+This OTP is valid for 5 minutes.
+
+If you did not request this password reset, ignore this email.
+
+Thank you,
+Lost and Found Application
+""")
+
+    with smtplib.SMTP("smtp.gmail.com", 587, timeout=20) as server:
+        server.starttls()
+        server.login(sender_email, sender_password)
+        server.send_message(message)
+
+
+# ---------------- OTP HELPERS ----------------
+
+def hash_otp(otp):
+    return hashlib.sha256(otp.encode()).hexdigest()
+
+
+def create_otp(account_type, email):
+    otp = str(secrets.randbelow(900000) + 100000)
+    expiry = datetime.utcnow() + timedelta(minutes=5)
+
+    con = get_db()
+
+    con.execute("""
+        DELETE FROM password_otps
+        WHERE account_type = ? AND email = ?
+    """, (account_type, email))
+
+    con.execute("""
+        INSERT INTO password_otps
+        (account_type, email, otp_hash, expires_at)
+        VALUES (?, ?, ?, ?)
+    """, (
+        account_type,
+        email,
+        hash_otp(otp),
+        expiry.isoformat()
+    ))
+
+    con.commit()
+    con.close()
+
+    try:
+        send_otp_email(email, otp)
+    except Exception:
+        con = get_db()
+        con.execute("""
+            DELETE FROM password_otps
+            WHERE account_type = ? AND email = ?
+        """, (account_type, email))
+        con.commit()
+        con.close()
+        raise
+
+
+def verify_otp(account_type, email, otp):
+    con = get_db()
+
+    record = con.execute("""
+        SELECT * FROM password_otps
+        WHERE account_type = ? AND email = ?
+        ORDER BY id DESC LIMIT 1
+    """, (account_type, email)).fetchone()
+
+    if not record:
+        con.close()
+        return False
+
+    expiry = datetime.fromisoformat(record["expires_at"])
+
+    if datetime.utcnow() > expiry:
+        con.execute(
+            "DELETE FROM password_otps WHERE id = ?",
+            (record["id"],)
+        )
+        con.commit()
+        con.close()
+        return False
+
+    if not secrets.compare_digest(
+        record["otp_hash"], hash_otp(otp)
+    ):
+        con.close()
+        return False
+
+    con.execute(
+        "DELETE FROM password_otps WHERE id = ?",
+        (record["id"],)
+    )
+    con.commit()
+    con.close()
+
+    return True
+
+
+# ---------------- LOGIN PROTECTION ----------------
 
 def student_required(function):
     @wraps(function)
@@ -98,12 +265,16 @@ def admin_required(function):
     return wrapper
 
 
+# ---------------- IMAGE VALIDATION ----------------
+
 def allowed_file(filename):
     return (
         "." in filename and
         filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
     )
 
+
+# ---------------- SAVE LOST / FOUND ITEM ----------------
 
 def save_item(item_type):
     item_name = request.form.get("item_name", "").strip()
@@ -114,7 +285,9 @@ def save_item(item_type):
 
     if not all([item_name, description, location, date, contact]):
         flash("Please fill in all required fields.")
-        return redirect(request.referrer or url_for("student_dashboard"))
+        return redirect(
+            request.referrer or url_for("student_dashboard")
+        )
 
     image_url = None
     uploaded_file = request.files.get("item_image")
@@ -122,14 +295,26 @@ def save_item(item_type):
     if uploaded_file and uploaded_file.filename:
         if not allowed_file(uploaded_file.filename):
             flash("Please upload a valid image.")
-            return redirect(request.referrer or url_for("student_dashboard"))
+            return redirect(
+                request.referrer or url_for("student_dashboard")
+            )
 
-        extension = secure_filename(uploaded_file.filename).rsplit(".", 1)[1].lower()
+        extension = secure_filename(
+            uploaded_file.filename
+        ).rsplit(".", 1)[1].lower()
+
         filename = str(uuid.uuid4()) + "." + extension
-        uploaded_file.save(os.path.join(UPLOAD_FOLDER, filename))
-        image_url = url_for("static", filename="uploads/" + filename)
+
+        uploaded_file.save(
+            os.path.join(UPLOAD_FOLDER, filename)
+        )
+
+        image_url = url_for(
+            "static", filename="uploads/" + filename
+        )
 
     con = get_db()
+
     con.execute("""
         INSERT INTO items
         (item_type, item_name, description, location,
@@ -161,6 +346,8 @@ def save_item(item_type):
     )
 
 
+# ---------------- HOME ----------------
+
 @app.route("/")
 def home():
     return render_template("index.html")
@@ -173,11 +360,14 @@ def register():
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         usn = request.form.get("usn", "").strip()
-        email = request.form.get("email", "").strip()
+        email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
 
         if not all([name, usn, email, password]):
-            return render_template("register.html", error="Fill in all fields.")
+            return render_template(
+                "register.html",
+                error="Fill in all fields."
+            )
 
         con = get_db()
 
@@ -186,10 +376,13 @@ def register():
                 INSERT INTO students (name, usn, email, password)
                 VALUES (?, ?, ?, ?)
             """, (
-                name, usn, email,
+                name,
+                usn,
+                email,
                 generate_password_hash(password)
             ))
             con.commit()
+
         except sqlite3.IntegrityError:
             con.close()
             return render_template(
@@ -208,7 +401,7 @@ def register():
 @app.route("/student_login", methods=["GET", "POST"])
 def student_login():
     if request.method == "POST":
-        email = request.form.get("email", "").strip()
+        email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
 
         con = get_db()
@@ -218,7 +411,9 @@ def student_login():
         ).fetchone()
         con.close()
 
-        if student and check_password_hash(student["password"], password):
+        if student and check_password_hash(
+            student["password"], password
+        ):
             session["student_id"] = student["id"]
             session["student_name"] = student["name"]
             return redirect(url_for("student_dashboard"))
@@ -230,6 +425,8 @@ def student_login():
 
     return render_template("student_login.html")
 
+
+# ---------------- STUDENT DASHBOARD ----------------
 
 @app.route("/student_dashboard")
 @student_required
@@ -330,16 +527,17 @@ def view_all():
 @student_required
 def student_delete_item(item_id):
     con = get_db()
-    item = con.execute(
-        "SELECT image_url FROM items WHERE id = ? AND student_id = ?",
-        (item_id, session["student_id"])
-    ).fetchone()
+
+    item = con.execute("""
+        SELECT image_url FROM items
+        WHERE id = ? AND student_id = ?
+    """, (item_id, session["student_id"])).fetchone()
 
     if item:
-        con.execute(
-            "DELETE FROM items WHERE id = ? AND student_id = ?",
-            (item_id, session["student_id"])
-        )
+        con.execute("""
+            DELETE FROM items
+            WHERE id = ? AND student_id = ?
+        """, (item_id, session["student_id"]))
         con.commit()
 
     con.close()
@@ -351,16 +549,202 @@ def student_delete_item(item_id):
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        username = request.form.get("username", "")
+        username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
 
-        if username == ADMIN_USERNAME and password == ADMIN_PASSWORD:
+        con = get_db()
+        admin = con.execute(
+            "SELECT password FROM admin_credentials WHERE id = 1"
+        ).fetchone()
+        con.close()
+
+        if (
+            username == ADMIN_USERNAME
+            and admin
+            and check_password_hash(admin["password"], password)
+        ):
             session["admin_logged_in"] = True
             return redirect(url_for("admin"))
 
-        return render_template("login.html", error="Invalid admin username or password.")
+        return render_template(
+            "login.html",
+            error="Invalid admin username or password."
+        )
 
     return render_template("login.html")
+
+
+# ---------------- FORGOT PASSWORD ----------------
+
+@app.route("/forgot_password/<account_type>", methods=["GET", "POST"])
+def forgot_password(account_type):
+    if account_type not in ["student", "admin"]:
+        return "Invalid account type", 404
+
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+
+        if not email:
+            return render_template(
+                "forgot_password.html",
+                account_type=account_type,
+                error="Please enter your email."
+            )
+
+        if account_type == "student":
+            con = get_db()
+            user = con.execute(
+                "SELECT id FROM students WHERE email = ?",
+                (email,)
+            ).fetchone()
+            con.close()
+
+            if not user:
+                return render_template(
+                    "forgot_password.html",
+                    account_type=account_type,
+                    error="Email is not registered."
+                )
+
+        else:
+            admin_email = os.environ.get(
+                "ADMIN_EMAIL", ""
+            ).strip().lower()
+
+            if not admin_email or email != admin_email:
+                return render_template(
+                    "forgot_password.html",
+                    account_type=account_type,
+                    error="Admin email does not match."
+                )
+
+        try:
+            create_otp(account_type, email)
+        except Exception:
+            app.logger.exception("OTP email failed")
+            return render_template(
+                "forgot_password.html",
+                account_type=account_type,
+                error="Unable to send OTP. Check email settings."
+            )
+
+        session["reset_email"] = email
+        session["reset_account_type"] = account_type
+        session["otp_verified"] = False
+
+        return render_template(
+            "forgot_password.html",
+            account_type=account_type,
+            otp_sent=True,
+            message="OTP sent to your email."
+        )
+
+    return render_template(
+        "forgot_password.html",
+        account_type=account_type
+    )
+
+
+# ---------------- VERIFY OTP ----------------
+
+@app.route("/verify_otp/<account_type>", methods=["POST"])
+def verify_otp_route(account_type):
+    if account_type not in ["student", "admin"]:
+        return "Invalid account type", 404
+
+    email = session.get("reset_email")
+
+    if (
+        not email
+        or session.get("reset_account_type") != account_type
+    ):
+        return redirect(
+            url_for("forgot_password", account_type=account_type)
+        )
+
+    otp = request.form.get("otp", "").strip()
+
+    if not verify_otp(account_type, email, otp):
+        return render_template(
+            "forgot_password.html",
+            account_type=account_type,
+            otp_sent=True,
+            error="Incorrect or expired OTP."
+        )
+
+    session["otp_verified"] = True
+
+    return render_template(
+        "reset_password.html",
+        account_type=account_type
+    )
+
+
+# ---------------- RESET PASSWORD ----------------
+
+@app.route("/reset_password/<account_type>", methods=["POST"])
+def reset_password(account_type):
+    if account_type not in ["student", "admin"]:
+        return "Invalid account type", 404
+
+    if (
+        not session.get("otp_verified")
+        or session.get("reset_account_type") != account_type
+    ):
+        return redirect(
+            url_for("forgot_password", account_type=account_type)
+        )
+
+    email = session.get("reset_email")
+    password = request.form.get("password", "")
+    confirm_password = request.form.get("confirm_password", "")
+
+    if len(password) < 8:
+        return render_template(
+            "reset_password.html",
+            account_type=account_type,
+            error="Password must contain at least 8 characters."
+        )
+
+    if password != confirm_password:
+        return render_template(
+            "reset_password.html",
+            account_type=account_type,
+            error="Passwords do not match."
+        )
+
+    con = get_db()
+
+    if account_type == "student":
+        con.execute("""
+            UPDATE students SET password = ?
+            WHERE email = ?
+        """, (generate_password_hash(password), email))
+
+    else:
+        con.execute("""
+            UPDATE admin_credentials SET password = ?
+            WHERE id = 1
+        """, (generate_password_hash(password),))
+
+    con.execute("""
+        DELETE FROM password_otps
+        WHERE account_type = ? AND email = ?
+    """, (account_type, email))
+
+    con.commit()
+    con.close()
+
+    session.pop("reset_email", None)
+    session.pop("reset_account_type", None)
+    session.pop("otp_verified", None)
+
+    flash("Password changed successfully.")
+
+    if account_type == "student":
+        return redirect(url_for("student_login"))
+
+    return redirect(url_for("login"))
 
 
 # ---------------- ADMIN DASHBOARD ----------------
@@ -383,13 +767,17 @@ def admin():
 @admin_required
 def delete_item(item_id):
     con = get_db()
+
     item = con.execute(
         "SELECT image_url FROM items WHERE id = ?",
         (item_id,)
     ).fetchone()
 
     if item:
-        con.execute("DELETE FROM items WHERE id = ?", (item_id,))
+        con.execute(
+            "DELETE FROM items WHERE id = ?",
+            (item_id,)
+        )
         con.commit()
 
     con.close()
@@ -399,8 +787,4 @@ def delete_item(item_id):
 @app.route("/logout")
 def logout():
     session.pop("admin_logged_in", None)
-    return redirect(url_for("home"))
-
-
-if __name__ == "__main__":
-    app.run(debug=True)
+    r
